@@ -127,10 +127,18 @@ def binary_search_steps(arr: list[int], target: int) -> dict:
 
 # src/algo_hash.py
 def hash_search_steps(keys: list[int], target: int, size: int = 11) -> dict:
-    """返回 {"found": bool, "slot": int | None, "steps": list[Step], "comparisons": int}"""
+    """返回 {
+        "found": bool,
+        "slot": int | None,
+        "steps": list[Step],
+        "comparisons": int,
+        "buckets": list[list[int]],   # 建好的表：每个桶里有哪些 key
+    }"""
 ```
 
-**这样约定的好处**：`render.py` 只需要消费 `list[Step]`，不必关心数据来自二分还是哈希；`ui_layout.py` 的日志面板只显示 `Step["message"]`。
+**关于 `buckets` 字段**：开发过程中发现，`render.py` 要画冲突链必须知道「每个桶里挂了哪些 key」，光有步骤序列不够（步骤里只在探测到某个桶时提到桶号，画不出完整的表）。因此在接口里补了这个字段，并在本次文档修订中同步。
+
+**这样约定的好处**：`render.py` 只需要消费 `list[Step]` 和 `buckets`，不必关心数据来自二分还是哈希；`ui_layout.py` 的日志面板只显示 `Step["message"]`。
 
 ### 4.4 运行方式
 
@@ -193,3 +201,4 @@ python src/main.py
 | --- | --- | --- | --- | --- |
 | 2026-11-24 | 团队自查 | 组长负责分支被写成 `main`，与「任何人不直推主干」的协作规定矛盾 | 改为 `feat/liushuo-*`、`chore/*`，并明确 `main` 只接收合并 | 五 |
 | 2026-12-01 | 教师审核 | **选题审核通过**，未提出修改意见，可直接进入代码开发阶段 | 无需修改，按原计划推进 | 全篇 |
+| 2026-12-01 | 开发迭代 | 渲染层需要「每个桶里有哪些 key」才能画冲突链，原接口只有步骤序列 | `hash_search_steps` 增加 `buckets` 返回字段，并在 4.3 节补充说明 | 四 |
