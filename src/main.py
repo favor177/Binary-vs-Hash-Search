@@ -6,18 +6,15 @@
 分支：feat/liushuo-main
 职责：把 ui_layout、algo_binary、algo_hash、render 四块拼起来，
       并管理「单步 / 自动播放 / 重置」三个状态的切换。
-
-这一份骨架的目标：python src/main.py 能弹出窗口，并画出初始画面。
-算法还没实现时，页面显示空数组和空桶，这是正常的。
 """
 
 from __future__ import annotations
 
 import os
+import random
 import sys
 import tkinter as tk
 
-# 让 `python src/main.py` 和 `python -m src.main` 都能找到同级模块
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import ui_layout
@@ -25,114 +22,166 @@ import render
 from algo_binary import binary_search_steps
 from algo_hash import hash_search_steps
 
-DEMO_ARRAY = [3, 8, 12, 19, 25, 31, 40, 47, 52, 60]
-DEMO_KEYS = [34, 46, 25, 61, 72, 7, 18, 53]
-HASH_SIZE = 11
+DEFAULT_KEYS = [34, 46, 25, 61, 72, 7, 18, 53]
+
+
+def build_array(size: int) -> list[int]:
+    """生成一个升序数组，值为 10~99 之间不重复的随机数。"""
+    size = max(1, min(20, size))
+    picked = random.sample(range(10, 100), size)
+    picked.sort()
+    return picked
 
 
 class App:
-    """把四块拼起来的胶水层。"""
+    """四块模块的胶水层。"""
 
     def __init__(self, root: tk.Tk):
         self.root = root
         self.widgets = ui_layout.build_layout(root)
 
-        # 当前状态
+        # 数据
+        self.arr: list[int] = []
+        self.keys: list[int] = []
+        self.buckets: list[list[int]] = []
+        self.target = 40
+
+        # 步骤与游标（两侧各自独立，互不干扰）
         self.b_steps: list[dict] = []
         self.h_steps: list[dict] = []
-        self.cursor = 0            # 当前播到第几步
+        self.cursor_b = 0
+        self.cursor_h = 0
         self.playing = False
-        self.after_id = None
+        self._after_id = None
 
-        self.btn_step.configure(command=self.on_step)
-        self.btn_auto.configure(command=self.on_auto)
-        self.btn_reset.configure(command=self.on_reset)
+        self.widgets["btn_step"].configure(command=self.on_step)
+        self.widgets["btn_auto"].configure(command=self.on_auto)
+        self.widgets["btn_reset"].configure(command=self.on_reset)
 
-        self.reset()
+        self.on_reset()
 
-    # ---------- 数据准备 ----------
+    # ---------------- 日志 ----------------
+    def _log(self, text: str):
+        ui_layout.append_log(self.widgets["log_text"], text)
+
+    # ---------------- 数据准备 ----------------
+    def _read_int(self, key: str, default: int) -> int:
+        raw = self.widgets[key].get().strip()
+        try:
+            return int(raw)
+        except ValueError:
+            self._log(f"提示：「{raw}」不是整数，已按 {default} 处理\n")
+            self.widgets[key].delete(0, "end")
+            self.widgets[key].insert(0, str(default))
+            return default
+
     def _prepare(self):
-        """调用两个算法模块，拿到完整步骤序列。"""
-        target = self._read_target()
+        size = self._read_int("entry_size", 10)
+        self.target = self._read_int("entry_target", 40)
+        hsize = self._read_int("entry_hash", 11)
+        hsize = max(3, min(31, hsize))
 
-        b = binary_search_steps(DEMO_ARRAY, target)
-        h = hash_search_steps(DEMO_KEYS, target, HASH_SIZE)
+        self.arr = build_array(size)
+
+        # 目标值尽量落在数组里，取不到就取中间那个
+        if self.arr and self.target not in self.arr:
+            self.target = self.arr[len(self.arr) // 2]
+
+        b = binary_search_steps(self.arr, self.target)
+        h = hash_search_steps(DEFAULT_KEYS, self.target, hsize)
 
         self.b_steps = b["steps"]
         self.h_steps = h["steps"]
-        self.result_b = b
-        self.result_h = h
+        self.bucket_table = h.get("buckets", [])
+        self.b_result = b
+        self.h_result = h
 
-        # TODO 1：用 h 的结果反推 buckets（每个桶里有哪些 key），
-        #         或者让 algo_hash 额外返回 buckets，和组长商量后改接口
+        # 哈希那边要展示的链表：只保留桶，不展示原始 keys 列表
+        self.buckets = self.bucket_table
 
-    def _read_target(self) -> int:
-        try:
-            return int(self.widgets["entry_target"].get())
-        except ValueError:
-            return 40
-
-    # ---------- 三个按钮 ----------
+    # ---------------- 三个按钮 ----------------
     def on_step(self):
-        """单步：前进一步，刷新画面。"""
         self.playing = False
-        self._cancel_timer()
-        if self.cursor < max(len(self.b_steps), len(self.h_steps)):
-            self.cursor += 1
-        self._render()
+        self._cancel()
+        if self.cursor_b < len(self.b_steps):
+            self.cursor_b += 1
+        if self.cursor_h < len(self.h_steps):
+            self.cursor_h += 1
+        self._render(append_log=True)
 
     def on_auto(self):
-        """自动播放：每 500ms 走一步。"""
+        if self.playing:
+            self.playing = False
+            self._cancel()
+            self._log("— 已暂停 —\n")
+            return
         self.playing = True
+        self._log("— 自动播放开始 —\n")
         self._tick()
 
     def on_reset(self):
-        """重置：重新算一遍，回到第 0 步。"""
         self.playing = False
-        self._cancel_timer()
-        self.cursor = 0
-        self.reset()
-
-    # ---------- 内部 ----------
-    def reset(self):
-        self._prepare()
+        self._cancel()
+        self.cursor_b = 0
+        self.cursor_h = 0
+        self.widgets["log_text"].configure(state="normal")
         self.widgets["log_text"].delete("1.0", "end")
-        self._render()
+        self.widgets["log_text"].configure(state="disabled")
 
-        if not self.b_steps and not self.h_steps:
-            self.widgets["log_text"].insert(
-                "end", "提示：算法模块尚未实现，步骤序列为空。\n")
+        self._prepare()
+        self._render(append_log=False)
+
+        self._log(f"数据：{self.arr}\n")
+        self._log(f"目标：{self.target}　哈希容量：{len(self.buckets)}\n")
+        if self.b_steps or self.h_steps:
+            self._log(f"二分需 {len(self.b_steps)} 步，哈希需 {len(self.h_steps)} 步\n")
+            self._log("点击「单步执行」逐步查看，或「自动播放」。\n")
+        else:
+            self._log("算法模块没有返回步骤，请检查目标值是否在数据中。\n")
+
+    # ---------------- 内部 ----------------
+    def _cancel(self):
+        if self._after_id:
+            try:
+                self.root.after_cancel(self._after_id)
+            except Exception:
+                pass
+            self._after_id = None
+
+    def _finished(self) -> bool:
+        return (self.cursor_b >= len(self.b_steps)) and (self.cursor_h >= len(self.h_steps))
 
     def _tick(self):
         if not self.playing:
             return
-        if self.cursor >= max(len(self.b_steps), len(self.h_steps)):
+        if self._finished():
             self.playing = False
+            self._log("— 播放结束 —\n")
             return
-        self.cursor += 1
-        self._render()
-        self.after_id = self.root.after(500, self._tick)
+        if self.cursor_b < len(self.b_steps):
+            self.cursor_b += 1
+        if self.cursor_h < len(self.h_steps):
+            self.cursor_h += 1
+        self._render(append_log=True)
+        self._after_id = self.root.after(450, self._tick)
 
-    def _cancel_timer(self):
-        if self.after_id:
-            self.root.after_cancel(self.after_id)
-            self.after_id = None
+    def _render(self, append_log: bool):
+        b_step = self.b_steps[self.cursor_b - 1] if self.cursor_b > 0 else None
+        h_step = self.h_steps[self.cursor_h - 1] if self.cursor_h > 0 else None
 
-    def _render(self):
-        """把第 cursor 步画出来。"""
-        b_step = self.b_steps[self.cursor - 1] if 0 < self.cursor <= len(self.b_steps) else None
-        h_step = self.h_steps[self.cursor - 1] if 0 < self.cursor <= len(self.h_steps) else None
+        render.draw_array(self.widgets["canvas_binary"], self.arr, b_step)
+        render.draw_buckets(self.widgets["canvas_hash"], self.buckets, h_step)
 
-        render.draw_array(self.widgets["canvas_binary"], DEMO_ARRAY, b_step)
-        # TODO 2：这里需要 buckets，等 algo_hash 提供后替换下面这行
-        render.draw_buckets(self.widgets["canvas_hash"], [[] for _ in range(HASH_SIZE)], h_step)
+        b_cnt = self.cursor_b if self.cursor_b > 0 else 0
+        h_cnt = self.cursor_h if self.cursor_h > 0 else 0
+        render.draw_compare(self.widgets["canvas_cmp"], b_cnt, h_cnt,
+                            done=self._finished())
 
-        # 日志
-        if b_step:
-            self.widgets["log_text"].insert("end", "[二分] " + b_step["message"] + "\n")
-        if h_step:
-            self.widgets["log_text"].insert("end", "[哈希] " + h_step["message"] + "\n")
-        self.widgets["log_text"].see("end")
+        if append_log:
+            if b_step:
+                self._log("[二分] " + b_step["message"] + "\n")
+            if h_step:
+                self._log("[哈希] " + h_step["message"] + "\n")
 
 
 def main():
