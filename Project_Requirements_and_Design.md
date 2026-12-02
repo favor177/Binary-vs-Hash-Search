@@ -142,22 +142,30 @@ def hash_search_steps(keys: list[int], target: int, size: int = 11) -> dict:
 
 ### 4.4 运行方式
 
+**环境要求**：Python 3.10 或更高版本，仅使用标准库（`tkinter`），无需安装任何第三方依赖。
+
 ```bash
 git clone https://github.com/favor177/Binary-vs-Hash-Search.git
 cd Binary-vs-Hash-Search
 python src/main.py
 ```
 
-无需安装任何第三方依赖。
+**运行测试**：
+
+```bash
+python -m unittest tests.test_algorithms -v
+```
+
+共 13 个用例，覆盖正常命中、未命中、单元素、空数组、全冲突、Step 字段契约等场景，全部通过。
 
 ## 五、团队分工协作表
 
 | 姓名 | 学号 | 组内角色 | 任务分工 | 负责分支 |
 | --- | --- | --- | --- | --- |
 | 刘硕 | 2610250340 | 组长 / 项目经理 | 统筹进度、制定 Git 规范、编写接口契约、主程序装配、PR 审查与合并、README 维护 | `feat/liushuo-*`、`chore/*` |
-| 赵森森 | 2610250248 | 界面开发 | 主窗口布局、参数输入区、执行按钮、日志面板、整体配色与样式 | `feature/yuhuyuyuqun-ui` |
+| 赵森森 | 2610250248 | 界面开发 | 主窗口布局、参数输入区、执行按钮、日志面板、整体配色与样式 | `feature/zhaosensen-ui` |
 | 侯果果 | 2610251481 | 算法 · 二分查找 | 二分查找流程实现，输出 `lo` / `hi` / `mid` 每一步的变化序列与比较次数 | `feature/houguoguo1106-binary` |
-| 刘红瑶 | 2610250102 | 算法 · 哈希查找 | 散列表构建、取模散列函数、链地址法冲突处理、查找路径与比较次数输出 | `feature/liu666code-hash` |
+| 刘红瑶 | 2610250102 | 算法 · 哈希查找 | 散列表构建、取模散列函数、链地址法冲突处理、查找路径与比较次数输出 | `feature/liuhongyao-hash` |
 | 吴馨瑜 | 2610250130 | 可视化渲染 | Canvas 绘制数组格子、指针标签、哈希桶与冲突链，单步高亮与播放动画 | `feature/wxy-render` |
 | 张谨洋 | 2610250240 | 测试与文档 | 单元测试与边界用例、需求文档撰写与维护、`AI_Prompts_Log.md` 整理 | `test/pingjingdenaiwa-qa` |
 
