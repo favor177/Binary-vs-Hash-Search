@@ -83,9 +83,15 @@ class App:
 
         self.arr = build_array(size)
 
-        # 目标值尽量落在数组里，取不到就取中间那个
+        # 目标值尽量落在数组里；取不到就换成中间元素，并把输入框同步过来，
+        # 避免出现「框里写着 40，实际在查 82」这种对不上的情况。
+        self.adjust_note = None
         if self.arr and self.target not in self.arr:
-            self.target = self.arr[len(self.arr) // 2]
+            adjusted = self.arr[len(self.arr) // 2]
+            self.adjust_note = (self.target, adjusted)
+            self.target = adjusted
+            self.widgets["entry_target"].delete(0, "end")
+            self.widgets["entry_target"].insert(0, str(adjusted))
 
         b = binary_search_steps(self.arr, self.target)
         h = hash_search_steps(DEFAULT_KEYS, self.target, hsize)
@@ -132,6 +138,9 @@ class App:
         self._render(append_log=False)
 
         self._log(f"数据：{self.arr}\n")
+        if getattr(self, "adjust_note", None):
+            old, new = self.adjust_note
+            self._log(f"提示：{old} 不在数组中，已自动改为 {new}\n")
         self._log(f"目标：{self.target}　哈希容量：{len(self.buckets)}\n")
         if self.b_steps or self.h_steps:
             self._log(f"二分需 {len(self.b_steps)} 步，哈希需 {len(self.h_steps)} 步\n")
