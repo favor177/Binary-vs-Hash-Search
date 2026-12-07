@@ -22,8 +22,6 @@ import render
 from algo_binary import binary_search_steps
 from algo_hash import hash_search_steps
 
-DEFAULT_KEYS = [34, 46, 25, 61, 72, 7, 18, 53]
-
 
 def build_array(size: int) -> list[int]:
     """生成一个升序数组，值为 10~99 之间不重复的随机数。"""
@@ -83,12 +81,19 @@ class App:
 
         self.arr = build_array(size)
 
-        # 目标值尽量落在数组里，取不到就取中间那个
+        # 目标值尽量落在数组里；取不到就换成中间元素，并把输入框同步过来，
+        # 避免出现「框里写着 40，实际在查 82」这种对不上的情况。
+        self.adjust_note = None
         if self.arr and self.target not in self.arr:
-            self.target = self.arr[len(self.arr) // 2]
+            adjusted = self.arr[len(self.arr) // 2]
+            self.adjust_note = (self.target, adjusted)
+            self.target = adjusted
+            self.widgets["entry_target"].delete(0, "end")
+            self.widgets["entry_target"].insert(0, str(adjusted))
 
         b = binary_search_steps(self.arr, self.target)
-        h = hash_search_steps(DEFAULT_KEYS, self.target, hsize)
+        # 哈希用和二分完全相同的一组数据建表，才是公平对比
+        h = hash_search_steps(self.arr, self.target, hsize)
 
         self.b_steps = b["steps"]
         self.h_steps = h["steps"]
@@ -103,11 +108,15 @@ class App:
     def on_step(self):
         self.playing = False
         self._cancel()
+        moved = False
         if self.cursor_b < len(self.b_steps):
             self.cursor_b += 1
+            moved = True
         if self.cursor_h < len(self.h_steps):
             self.cursor_h += 1
-        self._render(append_log=True)
+            moved = True
+        # 已经走完还继续点，就不重复往日志里写同一条了
+        self._render(append_log=moved)
 
     def on_auto(self):
         if self.playing:
@@ -132,6 +141,9 @@ class App:
         self._render(append_log=False)
 
         self._log(f"数据：{self.arr}\n")
+        if getattr(self, "adjust_note", None):
+            old, new = self.adjust_note
+            self._log(f"提示：{old} 不在数组中，已自动改为 {new}\n")
         self._log(f"目标：{self.target}　哈希容量：{len(self.buckets)}\n")
         if self.b_steps or self.h_steps:
             self._log(f"二分需 {len(self.b_steps)} 步，哈希需 {len(self.h_steps)} 步\n")
