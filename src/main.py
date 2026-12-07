@@ -22,8 +22,6 @@ import render
 from algo_binary import binary_search_steps
 from algo_hash import hash_search_steps
 
-DEFAULT_KEYS = [34, 46, 25, 61, 72, 7, 18, 53]
-
 
 def build_array(size: int) -> list[int]:
     """生成一个升序数组，值为 10~99 之间不重复的随机数。"""
@@ -94,7 +92,8 @@ class App:
             self.widgets["entry_target"].insert(0, str(adjusted))
 
         b = binary_search_steps(self.arr, self.target)
-        h = hash_search_steps(DEFAULT_KEYS, self.target, hsize)
+        # 哈希用和二分完全相同的一组数据建表，才是公平对比
+        h = hash_search_steps(self.arr, self.target, hsize)
 
         self.b_steps = b["steps"]
         self.h_steps = h["steps"]
@@ -109,11 +108,15 @@ class App:
     def on_step(self):
         self.playing = False
         self._cancel()
+        moved = False
         if self.cursor_b < len(self.b_steps):
             self.cursor_b += 1
+            moved = True
         if self.cursor_h < len(self.h_steps):
             self.cursor_h += 1
-        self._render(append_log=True)
+            moved = True
+        # 已经走完还继续点，就不重复往日志里写同一条了
+        self._render(append_log=moved)
 
     def on_auto(self):
         if self.playing:
