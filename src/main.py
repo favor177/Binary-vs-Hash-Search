@@ -6,6 +6,11 @@
 分支：feat/liushuo-main
 职责：把 ui_layout、algo_binary、algo_hash、render 四块拼起来，
       并管理「单步 / 自动播放 / 重置」三个状态的切换。
+
+本版本新增：
+    1. 调用 render.animate_array 做过渡动画（重置时清掉动画状态）
+    2. 每次渲染刷新两侧的步骤进度点
+    3. 键盘快捷键：空格=单步，A=自动播放，R=重置
 """
 
 from __future__ import annotations
@@ -55,6 +60,11 @@ class App:
         self.widgets["btn_step"].configure(command=self.on_step)
         self.widgets["btn_auto"].configure(command=self.on_auto)
         self.widgets["btn_reset"].configure(command=self.on_reset)
+
+        # 键盘快捷键
+        root.bind("<space>", lambda e: self.on_step())
+        root.bind("<Key-a>", lambda e: self.on_auto())
+        root.bind("<Key-r>", lambda e: self.on_reset())
 
         self.on_reset()
 
@@ -138,6 +148,7 @@ class App:
         self.widgets["log_text"].configure(state="disabled")
 
         self._prepare()
+        render.reset_animation(self.widgets["canvas_binary"])
         self._render(append_log=False)
 
         self._log(f"数据：{self.arr}\n")
@@ -148,6 +159,7 @@ class App:
         if self.b_steps or self.h_steps:
             self._log(f"二分需 {len(self.b_steps)} 步，哈希需 {len(self.h_steps)} 步\n")
             self._log("点击「单步执行」逐步查看，或「自动播放」。\n")
+            self._log("快捷键：空格=单步　A=自动播放　R=重置\n")
         else:
             self._log("算法模块没有返回步骤，请检查目标值是否在数据中。\n")
 
@@ -169,25 +181,31 @@ class App:
         if self._finished():
             self.playing = False
             self._log("— 播放结束 —\n")
+            self._render(append_log=False)
             return
         if self.cursor_b < len(self.b_steps):
             self.cursor_b += 1
         if self.cursor_h < len(self.h_steps):
             self.cursor_h += 1
         self._render(append_log=True)
-        self._after_id = self.root.after(450, self._tick)
+        self._after_id = self.root.after(520, self._tick)
 
     def _render(self, append_log: bool):
         b_step = self.b_steps[self.cursor_b - 1] if self.cursor_b > 0 else None
         h_step = self.h_steps[self.cursor_h - 1] if self.cursor_h > 0 else None
 
-        render.draw_array(self.widgets["canvas_binary"], self.arr, b_step)
+        # 数组带过渡动画，桶直接落到目标状态
+        render.animate_array(self.widgets["canvas_binary"], self.arr, b_step)
         render.draw_buckets(self.widgets["canvas_hash"], self.buckets, h_step)
 
         b_cnt = self.cursor_b if self.cursor_b > 0 else 0
         h_cnt = self.cursor_h if self.cursor_h > 0 else 0
         render.draw_compare(self.widgets["canvas_cmp"], b_cnt, h_cnt,
-                            done=self._finished())
+                            done=self._finished(),
+                            b_total=len(self.b_steps), h_total=len(self.h_steps))
+
+        ui_layout.update_progress(self.widgets["b_progress"], self.cursor_b, len(self.b_steps))
+        ui_layout.update_progress(self.widgets["h_progress"], self.cursor_h, len(self.h_steps))
 
         if append_log:
             if b_step:
