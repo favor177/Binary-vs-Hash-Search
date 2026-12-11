@@ -204,8 +204,14 @@ class App:
                             done=self._finished(),
                             b_total=len(self.b_steps), h_total=len(self.h_steps))
 
-        ui_layout.update_progress(self.widgets["b_progress"], self.cursor_b, len(self.b_steps))
-        ui_layout.update_progress(self.widgets["h_progress"], self.cursor_h, len(self.h_steps))
+        # 进度点是界面模块升级后才提供的特性：旧版 ui_layout 既没有这两个控件，
+        # 也没有 update_progress 函数。这里做一次兼容判断，保证两侧任意先后合并
+        # 都不会让程序起不来。
+        b_prog = self.widgets.get("b_progress")
+        h_prog = self.widgets.get("h_progress")
+        if b_prog is not None and h_prog is not None and hasattr(ui_layout, "update_progress"):
+            ui_layout.update_progress(b_prog, self.cursor_b, len(self.b_steps))
+            ui_layout.update_progress(h_prog, self.cursor_h, len(self.h_steps))
 
         if append_log:
             if b_step:
