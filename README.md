@@ -103,7 +103,7 @@ OK
 ├── LICENSE                               开源协议
 ├── docs/                                 补充文档与图片
 │   ├── images/                           界面截图与设计线框图
-│   ├── screenshots/                      冲突解决等过程证据
+│   ├── screenshots/                      冲突解决的过程截图
 │   └── archive/                          文档历史版本
 ├── src/                                  源代码
 │   ├── main.py                           入口、窗口装配与状态机
@@ -139,6 +139,22 @@ Step = {
 | `test/pingjingdenaiwa-qa` | 张谨洋 | 单元测试 |
 
 完整的提交历史与 Pull Request 记录见仓库的 `Commits` 与 `Pull requests` 页面。
+
+### 合并冲突的处理记录
+
+第三包收尾阶段，六名成员同时向设计文档各自的章节补写内容，其中两人的插入位置相邻，合并时产生了真实的冲突。
+
+**冲突现场**——`Project_Requirements_and_Design.md` 里出现了标准的三行标记：
+
+![冲突标记](docs/screenshots/conflict-markers.png)
+
+**PR 状态**——GitHub 检测到冲突，`Merge pull request` 按钮被禁用：
+
+![合并冲突](docs/screenshots/conflict-detected.png)
+
+**处理方式**：逐段比对两边的改动，确认内容不矛盾（一处是测试覆盖说明、一处是复杂度前提），**两段全部保留**并按逻辑顺序重排，删除 `<<<<<<<` / `=======` / `>>>>>>>` 三行标记后提交，PR 恢复可合并状态。
+
+解决过程中还发现两处细节问题并一并修正：两段之间缺少空行、过渡句排在了错误的位置。修正记录已写入设计文档的「修订记录」表。
 
 ## 七、贡献者名单
 
